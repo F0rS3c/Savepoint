@@ -1,0 +1,19 @@
+# Build outputs
+build/bin/
+*.exe
+*.syso
+
+# Frontend / dev artifacts
+node_modules/
+frontend/node_modules/
+frontend/.vite/
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+*.swp
+*.swo
+*~

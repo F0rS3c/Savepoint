@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Savepoint</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <!-- Missing Git Screen -->
+  <div id="git-missing-screen" class="missing-screen hidden">
+    <div class="missing-card">
+      <h1>Savepoint needs Git installed</h1>
+      <p id="git-missing-detail">Savepoint requires the system <code>git</code> CLI on your PATH.</p>
+      <div class="missing-actions">
+        <button id="btn-download-git" class="btn btn-primary" data-cmd="Preview: open https://git-scm.com/downloads in browser">Download Git (git-scm.com)</button>
+        <button id="btn-recheck-git" class="btn btn-secondary" data-cmd="git --version">Check again</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main App Shell -->
+  <div id="app-shell" class="app-shell">
+    <!-- Top / Main Workspace -->
+    <div id="workspace-row" class="workspace-row">
+      <!-- Left Sidebar -->
+      <aside id="left-sidebar" class="sidebar">
+        <div class="sidebar-header">
+          <div class="repo-identity">
+            <div class="repo-title-row">
+              <span id="repo-name" class="repo-name">No repository</span>
+              <button id="btn-open-repo" class="btn btn-sm btn-primary" title="Open repository folder" data-cmd="git rev-parse --show-toplevel">Open</button>
+            </div>
+            <div id="repo-branch-meta" class="repo-branch-meta">
+              <span id="repo-branch-pill" class="branch-pill">—</span>
+              <span id="repo-ab-pill" class="ab-pill hidden"></span>
+            </div>
+          </div>
+        </div>
+
+        <nav class="nav-section">
+          <button class="nav-btn active" data-view="status" data-cmd="git status --porcelain=v2 --branch">
+            <span>Status</span>
+            <span id="nav-dirty-badge" class="badge">0</span>
+          </button>
+          <button class="nav-btn" data-view="review" data-cmd="Preview: open Review mode">
+            <span>Review</span>
+            <span id="nav-review-badge" class="badge">0</span>
+          </button>
+          <button id="nav-btn-conflicts" class="nav-btn hidden" data-view="conflicts" data-cmd="git status --porcelain=v2 --branch">
+            <span>Conflicts</span>
+            <span id="nav-conflict-badge" class="badge">0</span>
+          </button>
+          <button class="nav-btn" data-view="log" data-cmd="git log --branches --tags --remotes HEAD -n100 --skip=0 --pretty=format:%H%x1f%h%x1f%P%x1f%D%x1f%s%x1f%an%x1f%ae%x1f%ar%x1f%at%x1e">
+            <span>Log</span>
+          </button>
+          <button class="nav-btn" data-view="savepoints" data-cmd="Preview: view saved savepoints">
+            <span>Savepoints</span>
+            <span id="nav-sp-badge" class="badge">0</span>
+          </button>
+        </nav>
+
+        <div class="sidebar-section">
+          <div class="section-header">
+            <span>Branches</span>
+            <button id="btn-new-branch" class="btn-icon" title="Create branch from HEAD" data-cmd="Preview: toggle new branch input">+</button>
+          </div>
+          <div id="new-branch-row" class="new-branch-row hidden">
+            <input id="input-new-branch" type="text" placeholder="branch-name" />
+            <button id="btn-create-branch-confirm" class="btn btn-sm btn-primary" data-cmd="Preview: enter a branch name to run git switch -c">Create</button>
+            <button id="btn-cancel-branch" class="btn btn-sm btn-secondary" data-cmd="Preview: cancel branch creation">Cancel</button>
+          </div>
+          <ul id="branch-list" class="sidebar-list"></ul>
+        </div>
+
+        <div class="sidebar-section flex-grow">
+          <div class="section-header">
+            <span>Recent Repos</span>
+          </div>
+          <ul id="recent-list" class="sidebar-list"></ul>
+        </div>
+      </aside>
+
+      <div id="splitter-left" class="splitter-v" title="Drag to resize sidebar"></div>
+
+      <!-- Center Pane -->
+      <main id="center-pane" class="center-pane">
+        <!-- GitHub & Remote Bar -->
+        <div id="github-bar" class="github-bar">
+          <div id="gh-remote-left" class="gh-remote-left">
+            <button id="btn-gh-publish" class="btn btn-sm btn-accent hidden" data-cmd="Preview: create GitHub repo &amp; git push -u origin HEAD">Publish to GitHub</button>
+            <div id="gh-remote-controls" class="gh-remote-controls hidden">
+              <button id="btn-gh-fetch" class="btn btn-sm btn-secondary" data-cmd="git fetch origin">Fetch</button>
+              <button id="btn-gh-pull" class="btn btn-sm btn-secondary" data-cmd="git pull --ff-only">Pull</button>
+              <button id="btn-gh-push" class="btn btn-sm btn-primary" data-cmd="git push">Push</button>
+              <span id="gh-ab-badge" class="ab-pill hidden"></span>
+              <button id="btn-gh-open" class="btn btn-sm btn-secondary hidden" title="Open repository on GitHub">Open on GitHub</button>
+            </div>
+          </div>
+          <div class="gh-account-right">
+            <button id="btn-gh-connect" class="btn btn-sm btn-secondary" data-cmd="Preview: connect GitHub account">Connect GitHub</button>
+            <div id="gh-account-wrap" class="gh-account-wrap hidden">
+              <button id="gh-account-chip" class="gh-account-chip" type="button" title="GitHub account">
+                <img id="gh-avatar" class="gh-avatar hidden" alt="" />
+                <span id="gh-login">@user</span>
+                <span class="muted">▾</span>
+              </button>
+              <div id="gh-account-menu" class="gh-account-menu hidden">
+                <button id="btn-gh-profile" class="gh-menu-item" type="button">Open GitHub profile</button>
+                <button id="btn-gh-disconnect" class="gh-menu-item gh-menu-danger" type="button">Disconnect</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Toolbar -->
+        <div class="pane-toolbar">
+          <div id="center-title" class="pane-title">Working Tree Status</div>
+          <div class="toolbar-actions">
+            <button id="btn-quick-review-status" class="btn btn-sm btn-secondary hidden" data-cmd="Preview: review changes since last savepoint">Review changes since last savepoint</button>
+            <input id="header-sp-label" class="header-sp-input" type="text" placeholder="Savepoint label (optional)" />
+            <button id="btn-create-savepoint-top" class="btn btn-sm btn-accent" data-cmd="git stash create">Create Savepoint</button>
+            <button id="btn-refresh" class="btn btn-sm btn-secondary" title="Refresh (F5)" data-cmd="git status --porcelain=v2 --branch">Refresh (F5)</button>
+            <button id="btn-toggle-diff" class="btn btn-sm btn-secondary" title="Toggle diff viewer">Diff</button>
+          </div>
+        </div>
+
+        <!-- Status View -->
+        <div id="view-status" class="view-container">
+          <div id="empty-repo-prompt" class="empty-state welcome-card">
+            <h1 class="welcome-title">Savepoint</h1>
+            <p class="welcome-pitch">Every risky Git action gets a savepoint first.</p>
+            <ul class="welcome-bullets">
+              <li>Savepoints before destructive actions</li>
+              <li>Undo timeline with exact commands</li>
+              <li>Review AI changes hunk by hunk</li>
+            </ul>
+            <button id="btn-open-repo-empty" class="btn btn-primary" data-cmd="git rev-parse --show-toplevel">Open Repository</button>
+          </div>
+
+          <div id="status-groups" class="status-groups hidden">
+            <!-- Staged -->
+            <section class="file-group">
+              <div class="group-header">
+                <span class="group-title">Staged <span id="count-staged" class="badge">0</span></span>
+                <button id="btn-unstage-all" class="btn btn-xs btn-secondary" data-cmd="git restore --staged .">Unstage All</button>
+              </div>
+              <ul id="list-staged" class="file-list"></ul>
+            </section>
+
+            <!-- Changed -->
+            <section class="file-group">
+              <div class="group-header">
+                <span class="group-title">Changed <span id="count-changed" class="badge">0</span></span>
+                <button id="btn-stage-all" class="btn btn-xs btn-secondary" data-cmd="git add -A">Stage All</button>
+              </div>
+              <ul id="list-changed" class="file-list"></ul>
+            </section>
+
+            <!-- Untracked -->
+            <section class="file-group">
+              <div class="group-header">
+                <span class="group-title">Untracked <span id="count-untracked" class="badge">0</span></span>
+              </div>
+              <ul id="list-untracked" class="file-list"></ul>
+            </section>
+
+            <!-- All Tracked Files (collapsible, collapsed by default) -->
+            <section id="section-tracked-files" class="file-group">
+              <div class="group-header">
+                <button id="btn-toggle-tracked" class="group-title btn-collapse" data-cmd="git ls-files">▸ All tracked files <span id="count-tracked" class="badge">0</span></button>
+              </div>
+              <div id="tracked-files-body" class="hidden">
+                <input id="tracked-search-input" class="tracked-search" type="text" placeholder="Filter tracked files..." data-cmd="git ls-files" />
+                <ul id="list-tracked-files" class="file-list"></ul>
+              </div>
+            </section>
+          </div>
+        </div>
+
+        <!-- Log View -->
+        <div id="view-log" class="view-container hidden">
+          <div class="log-filter-bar">
+            <input id="log-search-input" type="text" placeholder="Filter loaded commits (message, author, hash)..." data-cmd="Preview: filtering loaded commits locally" />
+            <select id="log-author-select" data-cmd="Preview: filtering loaded commits locally">
+              <option value="">All authors</option>
+            </select>
+            <button id="btn-log-clear" class="btn btn-xs btn-secondary" data-cmd="Preview: clear log filters">Clear</button>
+            <button id="btn-log-search-all" class="btn btn-xs btn-primary" data-cmd="git log --branches --tags --remotes HEAD -n200 -i --pretty=format:%H%x1f%h%x1f%P%x1f%D%x1f%s%x1f%an%x1f%ae%x1f%ar%x1f%at%x1e">Search all history</button>
+          </div>
+          <div class="log-filter-meta">
+            <span id="log-count-line" class="muted">showing 0 of 0 loaded commits</span>
+            <span id="log-search-banner" class="search-all-banner hidden">Showing search-all results (graph lanes cover result set only)</span>
+          </div>
+          <ul id="log-list" class="log-list"></ul>
+          <div id="log-load-more-wrap" class="log-load-more hidden">
+            <button id="btn-log-load-more" class="btn btn-sm btn-secondary" data-cmd="git log --branches --tags --remotes HEAD -n100 --skip=100">Load more (100)</button>
+          </div>
+        </div>
+
+        <!-- Per-File History View -->
+        <div id="view-file-history" class="view-container hidden">
+          <div class="fh-header">
+            <button id="btn-fh-back" class="btn btn-xs btn-secondary" data-cmd="Preview: return to Working Tree Status">← Back to Status</button>
+            <span id="fh-title" class="pane-title">File History</span>
+          </div>
+          <ul id="file-history-list" class="log-list"></ul>
+        </div>
+
+        <!-- Review Mode View -->
+        <div id="view-review" class="view-container hidden">
+          <div class="review-header">
+            <div class="review-baseline-row">
+              <label for="review-baseline-select" class="muted">Baseline:</label>
+              <select id="review-baseline-select" data-cmd="Preview: select review baseline"></select>
+              <button id="btn-review-keep-all" class="btn btn-xs btn-primary" data-cmd="git add -A">Keep all</button>
+              <button id="btn-review-revert-all" class="btn btn-xs btn-danger" data-cmd="Preview: revert all changes to baseline">Revert all</button>
+            </div>
+            <div class="review-summary-row">
+              <span id="review-summary-meta" class="muted">—</span>
+              <span id="review-progress-text" class="badge">Reviewed 0 of 0 files</span>
+            </div>
+          </div>
+          <div id="review-empty-state" class="empty-state hidden">
+            <p id="review-empty-text">No changes since baseline. Your tree matches the savepoint.</p>
+            <button id="btn-review-create-sp" class="btn btn-primary" data-cmd="git stash create">Create Fresh Savepoint</button>
+          </div>
+          <ul id="review-file-list" class="file-list"></ul>
+        </div>
+
+        <!-- Conflict Resolver View -->
+        <div id="view-conflicts" class="view-container hidden">
+          <div class="review-header">
+            <div class="review-summary-row">
+              <strong id="conflict-header-text">Unmerged Conflicts</strong>
+              <button id="btn-drop-stash" class="btn btn-xs btn-warning hidden" data-cmd="git stash drop stash@{0}">Drop retained stash</button>
+            </div>
+            <p class="muted" style="margin:4px 0 0;">A safety savepoint is created before the first resolution action. Resolve each file or edit externally and click Mark resolved.</p>
+          </div>
+          <div id="conflict-resolved-state" class="empty-state hidden">
+            <p>All conflicts are resolved!</p>
+          </div>
+          <ul id="conflict-list" class="file-list"></ul>
+        </div>
+
+        <!-- Savepoints View -->
+        <div id="view-savepoints" class="view-container hidden">
+          <div class="savepoint-create-bar">
+            <input id="input-sp-label" type="text" placeholder="Optional savepoint label (e.g. before-refactor)" />
+            <button id="btn-create-sp" class="btn btn-primary" data-cmd="git stash create">Create Savepoint</button>
+            <button id="btn-quick-review-sp" class="btn btn-secondary" data-cmd="Preview: review changes since last savepoint">Review changes since last savepoint</button>
+          </div>
+          <div class="sp-summary-bar">
+            <span id="sp-summary-text" class="muted">0 savepoints · 0 B snapshots</span>
+            <button id="btn-cleanup-expired" class="btn btn-xs btn-warning hidden" data-cmd="Preview: delete expired auto-savepoints">Cleanup Expired (0)</button>
+          </div>
+          <p class="savepoint-note">Savepoints capture HEAD, staged/unstaged tracked changes via <code>git stash create</code>/<code>store</code>, and untracked files in <code>%APPDATA%\Savepoint\snapshots\</code>.</p>
+          <ul id="savepoint-list" class="savepoint-list"></ul>
+        </div>
+      </main>
+
+      <div id="splitter-right" class="splitter-v" title="Drag to resize diff viewer"></div>
+
+      <!-- Right Pane: Diff / Blame / File Viewer -->
+      <section id="right-pane" class="right-pane">
+        <div class="pane-toolbar">
+          <div id="diff-title" class="pane-title">Diff Viewer</div>
+          <div class="toolbar-actions">
+            <button id="btn-view-diff" class="btn btn-xs btn-secondary hidden" data-cmd="Preview: switch to diff view">Diff</button>
+            <button id="btn-view-blame" class="btn btn-xs btn-secondary hidden" data-cmd="git blame --porcelain">Blame</button>
+            <button id="btn-view-file-history" class="btn btn-xs btn-secondary hidden" data-cmd="git log --follow">History</button>
+            <button id="btn-view-file-at-commit" class="btn btn-xs btn-secondary hidden" data-cmd="git show">View file at this commit</button>
+            <button id="btn-close-diff" class="btn-icon" title="Collapse diff viewer">×</button>
+          </div>
+        </div>
+        <div id="diff-content" class="diff-content">
+          <div class="empty-state">Select a file or commit to view its diff.</div>
+        </div>
+      </section>
+    </div>
+
+    <div id="splitter-bottom" class="splitter-h" title="Drag to resize bottom panel"></div>
+
+    <!-- Bottom Panel: Commit + Undo Timeline -->
+    <section id="bottom-panel" class="bottom-panel">
+      <div class="commit-panel">
+        <div class="panel-header">
+          <span>Commit</span>
+          <span id="commit-staged-summary" class="muted">0 staged file(s)</span>
+        </div>
+
+        <div id="identity-bar" class="identity-bar">
+          <span id="identity-display" class="identity-display">Author: —</span>
+          <span id="identity-warning" class="identity-warning hidden">This commit will publish your real email</span>
+          <button id="btn-fix-identity" class="btn btn-xs btn-warning hidden" data-cmd="git config user.email">Use GitHub Noreply</button>
+        </div>
+
+        <textarea id="commit-message" rows="3" placeholder="Commit message (Ctrl+Enter to commit)"></textarea>
+
+        <div id="amend-pushed-warning" class="amend-warning hidden"></div>
+
+        <div class="commit-actions">
+          <span id="commit-disabled-reason" class="muted"></span>
+          <div class="commit-btns">
+            <button id="btn-amend" class="btn btn-secondary hidden" data-cmd="git commit --amend --no-edit">Amend last commit</button>
+            <button id="btn-commit" class="btn btn-primary" disabled data-cmd="Preview: enter a commit message and stage changes to commit">Commit</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="undo-panel">
+        <div class="panel-header">
+          <span>Undo Timeline (Session)</span>
+          <span class="muted">Ctrl+Z undoes latest</span>
+        </div>
+        <ul id="undo-list" class="undo-list">
+          <li class="empty-inline">No actions run in this session yet.</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- Command Preview Bar -->
+    <div id="command-preview-bar" class="command-preview-bar">
+      <span class="cmd-label">CMD</span>
+      <code id="command-preview-text">git status --porcelain=v2 --branch</code>
+    </div>
+
+    <!-- Status Bar with Version / Live Marker -->
+    <footer class="status-bar">
+      <span id="live-marker" class="live-marker">Savepoint v1.0.0</span>
+      <span id="status-branch">branch: —</span>
+      <span id="status-dirty">dirty: 0</span>
+      <button id="btn-about" class="btn btn-xs btn-secondary" data-cmd="Preview: show About Savepoint">About</button>
+      <span id="status-toast" class="status-toast"></span>
+    </footer>
+  </div>
+
+  <!-- Confirmation Modal -->
+  <div id="modal-overlay" class="modal-overlay hidden">
+    <div class="modal">
+      <h2 id="modal-title">Confirm Action</h2>
+      <div id="modal-branch-warning" class="branch-move-warning hidden"></div>
+      <p id="modal-body"></p>
+      <div id="modal-files-wrap" class="modal-files hidden">
+        <div class="modal-subhead">Affected Files</div>
+        <ul id="modal-files-list"></ul>
+      </div>
+      <div id="modal-cmd-wrap" class="modal-cmd-wrap hidden">
+        <div class="modal-subhead">Exact Git Command(s)</div>
+        <pre id="modal-cmd-text"></pre>
+      </div>
+      <div class="modal-actions">
+        <button id="modal-cancel" class="btn btn-secondary">Cancel</button>
+        <button id="modal-alt" class="btn btn-secondary hidden">Alternative</button>
+        <button id="modal-confirm" class="btn btn-danger">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Identity Noreply Modal -->
+  <div id="identity-modal-overlay" class="modal-overlay hidden">
+    <div class="modal">
+      <h2>Set Repo-Local GitHub Noreply Identity</h2>
+      <p>Sets <code>git config user.email</code> in this repository only so your real email is not published.</p>
+      <div class="form-group">
+        <label for="input-gh-id">GitHub User ID (numeric, optional)</label>
+        <input id="input-gh-id" type="text" placeholder="e.g. 12345678" />
+      </div>
+      <div class="form-group">
+        <label for="input-gh-user">GitHub Username</label>
+        <input id="input-gh-user" type="text" placeholder="e.g. octocat" />
+      </div>
+      <div class="modal-cmd-wrap">
+        <div class="modal-subhead">Command Preview</div>
+        <pre id="identity-cmd-preview">git config user.email "..."</pre>
+      </div>
+      <div class="modal-actions">
+        <button id="identity-cancel" class="btn btn-secondary">Cancel</button>
+        <button id="identity-save" class="btn btn-primary">Save Repo Identity</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Reset from Log Modal -->
+  <div id="reset-modal-overlay" class="modal-overlay hidden">
+    <div class="modal">
+      <h2 id="reset-modal-title">Reset to Commit</h2>
+      <p id="reset-modal-summary" class="muted"></p>
+      <div class="reset-options">
+        <div class="reset-option">
+          <div class="reset-option-head">
+            <strong>Soft Reset</strong>
+            <button id="btn-reset-soft" class="btn btn-sm btn-secondary">Soft Reset</button>
+          </div>
+          <div class="muted">Moves branch pointer; all changes stay staged. No savepoint needed; undoable via timeline.</div>
+          <pre id="reset-cmd-soft" class="reset-cmd"></pre>
+        </div>
+        <div class="reset-option">
+          <div class="reset-option-head">
+            <strong>Mixed Reset</strong>
+            <button id="btn-reset-mixed" class="btn btn-sm btn-warning">Savepoint &amp; Mixed Reset</button>
+          </div>
+          <div class="muted">Moves pointer; changes stay in working tree, unstaged. Creates a savepoint first.</div>
+          <pre id="reset-cmd-mixed" class="reset-cmd"></pre>
+        </div>
+        <div class="reset-option">
+          <div class="reset-option-head">
+            <strong>Hard Reset</strong>
+            <button id="btn-reset-hard" class="btn btn-sm btn-danger">Savepoint &amp; Hard Reset</button>
+          </div>
+          <div class="muted">Discards working-tree and staged changes after this commit. Always creates a savepoint first.</div>
+          <pre id="reset-cmd-hard" class="reset-cmd"></pre>
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button id="reset-modal-cancel" class="btn btn-secondary">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Secret & Large-File Guard Modal -->
+  <div id="guard-modal-overlay" class="modal-overlay hidden">
+    <div class="modal">
+      <h2 id="guard-modal-title">Pre-Commit Safety Guard</h2>
+      <p id="guard-modal-summary"></p>
+      <ul id="guard-findings-list" class="guard-findings-list"></ul>
+      <label id="guard-override-label" class="guard-override-check hidden">
+        <input id="guard-override-checkbox" type="checkbox" />
+        <span>I understand these findings will be committed</span>
+      </label>
+      <div class="modal-actions">
+        <button id="guard-cancel" class="btn btn-secondary">Cancel</button>
+        <button id="guard-proceed" class="btn btn-danger">Commit anyway</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Busy Spinner Modal -->
+  <div id="busy-overlay" class="modal-overlay hidden">
+    <div class="modal busy-modal">
+      <div class="busy-row">
+        <div class="spinner"></div>
+        <div>
+          <h2 id="busy-title">Working…</h2>
+          <p id="busy-step-text" class="muted">Please wait…</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- GitHub Connect Modal -->
+  <div id="gh-connect-modal-overlay" class="modal-overlay hidden">
+    <div class="modal">
+      <h2 id="gh-connect-title">Connect GitHub</h2>
+      <p id="gh-connect-expired-note" class="modal-note hidden">Your previous GitHub session expired or was revoked. Please sign in again.</p>
+      <div id="gh-device-section" class="gh-connect-section">
+        <p class="muted">Sign in with your browser via GitHub Device Flow (recommended).</p>
+        <div id="gh-device-idle">
+          <button id="btn-gh-device-start" class="btn btn-primary">Start GitHub Sign-In</button>
+        </div>
+        <div id="gh-device-active" class="hidden">
+          <p>Enter this code on GitHub:</p>
+          <div class="gh-user-code-row">
+            <code id="gh-user-code" class="gh-user-code">----</code>
+            <button id="btn-gh-copy-code" class="btn btn-sm btn-secondary" type="button">Copy</button>
+            <button id="btn-gh-open-device" class="btn btn-sm btn-primary" type="button">Open github.com/login/device</button>
+          </div>
+          <p id="gh-device-status" class="muted">Waiting for authorization in your browser…</p>
+        </div>
+      </div>
+      <div class="gh-pat-section">
+        <p class="muted">Or paste a Personal Access Token (stored only in Windows Credential Manager):</p>
+        <div class="gh-pat-row">
+          <input id="gh-pat-input" class="modal-input" type="password" placeholder="ghp_… or github_pat_…" autocomplete="off" />
+          <button id="btn-gh-pat-connect" class="btn btn-secondary" type="button">Connect with Token</button>
+        </div>
+        <p class="muted gh-pat-help">
+          Need a token?
+          <button id="btn-gh-pat-help" class="link-btn" type="button">Open GitHub token settings</button>
+          (grant <code>repo</code> scope for classic, or Contents read/write for fine-grained).
+        </p>
+      </div>
+      <p id="gh-connect-error" class="modal-error-inline hidden"></p>
+      <div class="modal-actions">
+        <button id="gh-connect-close" class="btn btn-secondary" type="button">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Publish to GitHub Modal -->
+  <div id="gh-publish-modal-overlay" class="modal-overlay hidden">
+    <div class="modal">
+      <h2>Publish to GitHub</h2>
+      <div id="gh-publish-no-commits" class="modal-note hidden">
+        This repository has no commits yet. Make an initial commit first before publishing to GitHub.
+        <button id="btn-gh-go-commit" class="btn btn-sm btn-secondary" type="button">Go to Commit</button>
+      </div>
+      <label class="modal-field-label" for="gh-pub-name">Repository name</label>
+      <input id="gh-pub-name" class="modal-input" type="text" placeholder="my-repo" />
+      <label class="modal-field-label" for="gh-pub-desc">Description (optional)</label>
+      <input id="gh-pub-desc" class="modal-input" type="text" placeholder="Short description" />
+      <div class="gh-radio-row">
+        <label class="gh-radio-label"><input type="radio" name="gh-pub-vis" value="private" checked /> Private (recommended)</label>
+        <label class="gh-radio-label"><input type="radio" name="gh-pub-vis" value="public" /> Public</label>
+      </div>
+      <div class="modal-preview-label">Exact steps &amp; commands:</div>
+      <pre id="gh-pub-preview" class="modal-cmd-pre"></pre>
+      <p id="gh-pub-error" class="modal-error-inline hidden"></p>
+      <div class="modal-actions">
+        <button id="gh-pub-cancel" class="btn btn-secondary" type="button">Cancel</button>
+        <button id="gh-pub-retry" class="btn btn-primary hidden" type="button">Retry push</button>
+        <button id="gh-pub-confirm" class="btn btn-primary" type="button">Publish</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- About Modal -->
+  <div id="about-modal-overlay" class="modal-overlay hidden">
+    <div class="modal">
+      <h2 id="about-title">Savepoint v1.0.0</h2>
+      <p>Visual, safe native Git client for Windows by F0rS3c.</p>
+      <p class="muted">Git must be installed on your system PATH to use Savepoint.</p>
+      <div class="about-links">
+        <button id="btn-about-git" class="btn btn-sm btn-secondary">git-scm.com (Download Git)</button>
+        <button id="btn-about-repo" class="btn btn-sm btn-secondary">GitHub: F0rS3c/Savepoint</button>
+      </div>
+      <div class="modal-actions">
+        <button id="about-close" class="btn btn-primary">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Error Banner Modal -->
+  <div id="error-overlay" class="modal-overlay hidden">
+    <div class="modal modal-error">
+      <h2 id="error-title">Git Error</h2>
+      <pre id="error-body" class="error-pre"></pre>
+      <div class="modal-actions">
+        <button id="error-close" class="btn btn-primary">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

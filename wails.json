@@ -1,0 +1,20 @@
+{
+  "$schema": "https://wails.io/schemas/config.v2.json",
+  "name": "Savepoint",
+  "outputfilename": "Savepoint",
+  "frontend:install": "",
+  "frontend:build": "",
+  "frontend:dev:watcher": "",
+  "frontend:dev:serverUrl": "",
+  "author": {
+    "name": "F0rS3c",
+    "email": ""
+  },
+  "info": {
+    "companyName": "F0rS3c",
+    "productName": "Savepoint",
+    "productVersion": "1.0.0.0",
+    "copyright": "Copyright © 2026 F0rS3c",
+    "comments": "Visual, safe native Git client for Windows"
+  }
+}
