@@ -2,7 +2,7 @@
 
 **Every risky Git action gets a savepoint first.**
 
-Savepoint is a visual, safe native Windows Git client built with Go and Wails v2. Every destructive operation creates a savepoint first, every action shows the exact `git` command it runs, and Review mode lets you inspect, keep, or revert AI-assisted changes hunk by hunk against a pinned baseline.
+Savepoint is a visual, safe native Windows Git client built with Go and Wails v2. Every destructive operation creates a savepoint first, every action shows the exact `git` command it runs, and Review mode lets you inspect, keep, or revert changes from any editor or tool hunk by hunk against a pinned baseline.
 
 > Screenshot placeholder: add `docs/screenshot.png` after building and capturing the app window.
 > `![Savepoint Screenshot](docs/screenshot.png)`
@@ -18,7 +18,7 @@ Savepoint is a visual, safe native Windows Git client built with Go and Wails v2
 | Built-in Blame & File History | Built-in (`git blame`, `--follow` rename history, view-at-commit) | Sends to external `tig` / custom commands |
 | Safety Savepoints | Automatic stash-backed & conflict-safe snapshots before destructive ops + 1-click restore | Manual stash / reflog |
 | Undo Timeline | Session timeline with exact commands + 1-click safe Undo | Undo via reflog |
-| AI-Change Review Mode | Pinned savepoint baseline, hunk-level Keep/Revert, persisted review marks | N/A |
+| Change Review Mode | Pinned savepoint baseline, hunk-level Keep/Revert, persisted review marks | N/A |
 | Identity & Secret Guard | Warns on real email + blocks staged keys/tokens/`.env` before commit | N/A |
 | Interface | Native Windows WebView2 window (mouse-first + shortcuts) | Terminal UI |
 | Private Repos | Free, local-only, zero accounts or telemetry | Free, local-only |
